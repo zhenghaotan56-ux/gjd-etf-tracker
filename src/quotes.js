@@ -2,11 +2,14 @@
  * stay pinned to the source snapshot until a new full dataset is supplied. */
 export function mergeQuotes(base, {rows, date, time, generated}) {
   if (!Array.isArray(rows) || rows.length !== base.items.length ||
+      !/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(generated) ||
       !/^\d{4}-\d\d-\d\d$/.test(date) || !/^\d\d:\d\d$/.test(time) ||
       date+' '+time < base.snapshot_time) throw Error('Invalid quote set')
   const items = base.items.map((item,i)=>{
     const q = rows[i]
-    if (![q.amount_yi,q.price,q.pct].every(Number.isFinite)) throw Error('Incomplete quote')
+    if (![q.amount_yi,q.price,q.pct,q.net_yi??0,q.mktcap_yi??0].every(Number.isFinite) ||
+      !Array.isArray(q.today_curve) || q.today_curve.some(([t,v])=>!/^\d\d:\d\d$/.test(t)||!Number.isFinite(v)) ||
+      (q.hist && (!Array.isArray(q.hist)||q.hist.length!==20||q.hist.some(([d,v])=>!/^\d{4}-\d\d-\d\d$/.test(d)||!Number.isFinite(v))))) throw Error('Incomplete quote')
     const hist = q.hist ?? item.hist
     if (date!==base.trade_date && !q.hist) throw Error('Missing history')
     const avg20_yi = q.hist ? hist.reduce((sum,[,v])=>sum+v,0)/20 : item.avg20_yi

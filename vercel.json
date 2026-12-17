@@ -1,8 +1,10 @@
 {
   "framework": "vite",
+  "regions": ["hkg1"],
   "buildCommand": "vite build",
   "outputDirectory": "dist/client",
   "functions": {
+    "api/events.js": { "maxDuration": 45 },
     "api/quotes.js": {
       "includeFiles": "src/snapshot.json",
       "maxDuration": 60

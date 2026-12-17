@@ -1,5 +1,18 @@
 import initial from "./snapshot.json";
 import { mergeQuotes } from "./quotes.js";
+import { mergeEvents, releases } from './events.js';
+
+const quoteKey='gjd-quotes:'+initial.generated_at;
+const newsKey='gjd-releases:v1';
+function saved(key) {
+  try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
+}
+function save(key,value) {
+  try { localStorage.setItem(key,JSON.stringify(value)); } catch { /* private browsing */ }
+}
+function startingSnapshot(){
+  try { return mergeQuotes(initial,saved(quoteKey)); } catch { return initial; }
+}
 let S;
 function startApp(snapshot){
   "use strict";
@@ -19,7 +32,7 @@ function startApp(snapshot){
             liveDate:s.quote_trade_date||s.snapshot_date||null,
             liveQuoteTime:(s.align_hhmm||(s.snapshot_time?String(s.snapshot_time).slice(11):null))||null};
   }
-  const state = Object.assign({asof:null, cache:{}, refreshing:false, range:12,
+  const state = Object.assign({status:'cached',asof:null, cache:{}, refreshing:false, range:12,
                  sortKey:'paiwork', sortDir:-1,
                  items:S.items.map(x=>Object.assign({},x))}, liveFrom(S));
 
@@ -239,7 +252,7 @@ function startApp(snapshot){
     $('vtitle').className='vtitle '+(v.level==='cool'?'cool':'');
     $('vreason').textContent=v.reason;
     $('vlabel').textContent = v.hist ? ('历史复盘 · '+fmtDate(state.asof))
-      : (state.live ? ('今日结论 · 实时跟踪 · '+liveDay())
+      : (state.live ? ((liveDay()<todayISO()?'最近行情':(state.status==='fresh'?'今日结论':'行情快照'))+' · '+liveDay()+' '+liveHHMM())
         : (((S.mode==='close') ? '收盘复盘' : ((S.mode==='intraday'||S.mode==='lunch') ? '盘中快照' : '休市 · 最近交易日'))+' · '+S.snapshot_time));
     $('vstampNum').textContent=(m.ratio==null?'—':fmt(m.ratio,2)+'×');
     $('vstampNum').className='vnum '+(m.ratio>=1.8?'':'cool');
@@ -819,14 +832,14 @@ function startApp(snapshot){
     });
 
     if($('algoEv')) $('algoEv').innerHTML=algoHTML({
-      src:'汇金官网公告、基金定期报告与国务院向全国人大常委会所作的金融工作情况报告，经公开报道或政府网站转载，每条附当时链接；灰框行情取指数日行情（上证 000001.SH、沪深300 000300.SH）与上市基金历史行情（510300.SH）。每条事件的份额读数取自同一份日频份额序列。时间轴按时间倒序展示（最新在左、最早在右），控件「‹ 更新」向左、“更早 ›”向右。',
+      src:'中央汇金资讯中心、中国政府网要闻、证监会要闻，以及原始快照保留的历史资料。',
       steps:[
-        '日期口径三选一：<b>报告期末</b>（定期报告的数据截止日，持仓第一次能被看到，披露滞后一两个月）、<b>公告日</b>（汇金官网发布当天）或<b>国务院报告日</b>（国务院向全国人大常委会作金融工作情况报告的当天，全文由中国人大网发布）。三者不换算、不混排；再取当天原话作为标题下的一句话，不转述成更强的结论。',
-        '灰框＝该事件对应交易日的收盘行情：上证、沪深300 取指数日行情表的收盘点位/涨跌幅，510300 取上市基金历史行情表的收盘价/涨跌幅/成交额，成交额由元除以 1 亿换算，均为未复权原始口径。报告期末类事件取期末前一交易日（2013-06-30 为周日 → 2013-06-28）；2026 年三个报告期末都是交易日，直接取当日。',
-        '每条事件的份额读数（如 2026 年三条报告期末的总份额）取自同一份日频份额序列，与中报、三季报的期末数逐条对齐；份额序列看不到持有人身份，不能据此反推某笔申赎来自谁。'
+        '打开页面时检查近期发布列表，读取候选通稿，匹配汇金增持、平准基金、稳市机制等内容。',
+        '新增条目按原文发布日期倒序排列并按链接去重。政策表述、解读和交易公告分别标明来源。',
+        '历史条目沿用各自的公告日、报告日或报告期末。灰框是当时记录的收盘数据，新增条目不补造行情。'
       ],
-      check:'本轮逐条访问了 '+EV_DEF.length+' 条事件的全部 '+EV_DEF.reduce(function(a,e){return a+(e.src?e.src.length:0);},0)+' 个链接，均返回 HTTP 200 可正常打开；灰框行情为单日原始读数（'+EV_DEF.length+' 组事件日期 × 3 个标的 = '+(EV_DEF.length*3)+' 条，无缺失、无替代日期，份额读数取自同一份日频份额序列），与页面逐行一致。',
-      limit:'时间轴是背景对照，不是因果证明：公告常在盘后发布，当日涨跌反映的是公告前的市场，不能用它判断「消息有没有被买账」；份额数据也看不到买家身份，不能反推某天那笔申赎就是汇金。2013、2015 年的汇金官网原始公告页已不能直接访问，链接指向当时转载的公开报道。'
+      check:'来源读取不完整时会在时间轴上方提示。缓存可保留已读条目，点击原文核对。',
+      limit:'自动筛选可能遗漏公告或收录相关解读。政策表态不能证明某笔买入已经发生。'
     });
 
     if($('algoChecks')) $('algoChecks').innerHTML=algoHTML({
@@ -1067,15 +1080,12 @@ function startApp(snapshot){
     $('refresh').disabled=state.refreshing;
     const lo=$('asofLive');
     if(lo) lo.textContent = (S.stale||liveDay()<todayISO()?'最新 · ':'今日 · ')+(state.live?(liveDay()+((liveFull()?' 收盘':' '+liveHHMM()))):S.snapshot_time.slice(11))+'（最近一次）';
-    if(state.live && liveDay() < todayISO()){ b.className='badge warn'; t.textContent='历史快照 · 可手动刷新'; }
-    else if(state.live&&ni.trading){ b.className='badge live'; t.textContent='实时 · 可手动刷新'; }
-    else if(state.live){ b.className='badge'; t.textContent='联网刷新于 '+state.liveAt; }
-    else if(S.mode==='intraday'||S.mode==='lunch'){ b.className='badge warn'; t.textContent='盘中快照 · '+S.snapshot_time.slice(11); }
-    else if(S.mode==='close'){ b.className='badge'; t.textContent='收盘复盘数据'; }
-    else { b.className='badge'; t.textContent='休市 · 最近交易日'; }
-    $('stamp').textContent='快照 '+S.trade_date+' · 生成 '+S.generated_at
-      +(state.live?' · 已联网刷新（行情 '+liveDay()+(state.liveQuoteTime?' '+state.liveQuoteTime:'')+'）':'')
-      +(S.stale?' · 快照非今日，建议联网刷新':'')
+    const old=liveDay()<todayISO();
+    const fresh=state.status==='fresh';
+    b.className='badge '+(state.status==='failed'?'warn':fresh&&!old?'live':'');
+    t.textContent=state.refreshing?'正在获取最新行情…':state.status==='failed'?'刷新失败 · 保留上次数据':
+      !fresh?'已载入快照':old?'最近交易日':liveFull()?'收盘行情':ni.lunch?'午间休市':'行情已更新';
+    $('stamp').textContent='行情 '+liveDay()+' '+liveHHMM()+' · '+(S.localNote?'获取于 ':'快照生成于 ')+S.generated_at
       +(S.localNote?' · '+S.localNote:'');
   }
 
@@ -1163,11 +1173,45 @@ function startApp(snapshot){
           {t:'第一财经（2026-11-27）：国常会加力发挥「国家队」稳市作用、优化中央汇金类「平准基金」功能',
            u:'https://www.yicai.com/brief/103456880.html'}]}
   ];
+  let news=mergeEvents(releases,saved(newsKey));
+  let loadingNews=false;
+  function escapeText(text){
+    const el=document.createElement('span');
+    el.textContent=text;
+    return el.innerHTML;
+  }
+  async function refreshEvents(){
+    if(loadingNews)return;
+    loadingNews=true;
+    const status=$('evStatus');
+    status.textContent='正在核对汇金公告与政策原文…';
+    try{
+      const response=await fetch('/api/events',{cache:'no-store',signal:AbortSignal.timeout(36000)});
+      if(!response.ok)throw Error();
+      const result=await response.json();
+      if(!Array.isArray(result.events)||!Array.isArray(result.failed))throw Error();
+      const previous=news[0]?.url;
+      news=mergeEvents(releases,result.events,news);
+      save(newsKey,news);
+      renderEv();
+      if(previous!==news[0]?.url)$('evScroll').scrollLeft=0;
+      status.textContent='检查时间 '+result.checkedAt+' · '+(result.failed.length?
+        result.failed.join('、')+' 部分信息未能读取，已保留历史记录':'已检查中央汇金、中国政府网和中国证监会');
+    }catch{
+      status.textContent='暂时无法核对新公告，已保留已知条目。';
+    }finally{
+      loadingNews=false;
+    }
+  }
   function renderEv(){
     const box=$('evScroll'); if(!box) return;
-    // 时间轴倒序：最新在左、最早在右（EV_DEF 仍按时间正序维护，这里排序后再反向，
-    // 以后插入新事件不必操心数组位置，也不会出现“日期跳着排”的轴）
-    const list=EV_DEF.slice().sort(function(a,b){ return a.date<b.date?1:(a.date>b.date?-1:0); });
+    const additions=news.map(e=>({
+      title:escapeText(e.title),date:e.date,
+      basis:(e.source==='中央汇金'?'汇金发布':/解读|详解|答记者问/.test(e.title)?'政策解读':'政策动态')+' · 发布日',
+      desc:escapeText(e.summary),
+      src:[{u:e.url,t:escapeText(e.source)+' · 查阅原文'}]
+    }));
+    const list=additions.concat(EV_DEF).sort((a,b)=>b.date.localeCompare(a.date));
     box.innerHTML=list.map(function(e){
       const links=e.src.map(function(s){
         return '<a href="'+s.u+'" target="_blank" rel="noopener noreferrer">'+s.t+'</a>';
@@ -1189,10 +1233,9 @@ function startApp(snapshot){
         +'<div class="ev-src"><b>报道</b>：'+links+'</div>'
         +'</div>';
     }).join('');
-    if($('evCount')) $('evCount').textContent=EV_DEF.length;
+    if($('evCount')) $('evCount').textContent=list.length;
     if($('evHint')) $('evHint').textContent='共 '+list.length+' 条 · 从左到右由新到旧 · 可横向拖动或点按钮翻页';
-    const first=(S.shares_panel&&S.shares_panel.dates&&S.shares_panel.dates[0])||'—';
-    $('evNote').textContent='共 '+list.length+' 条，按时间倒序排列——最左是最近一条 '+list[0].date+'，向右依次更早，最右是 '+list[list.length-1].date+'。标签说明日期口径：报告期末＝基金定期报告的数据截止那一天（披露要晚一两个月），公告日＝汇金官网发布当天，国务院报告日＝国务院向全国人大常委会作金融工作情况报告那一天（全文由中国人大网 11 月 5 日发布，不再另设一个日期），三种口径不是同一概念，也不做换算。灰框是该事件对应交易日的收盘行情（上证、沪深300 涨跌幅与 510300 涨跌幅、成交额），来自指数日行情，未复权；2013-06-30 是周日，取期末前一个交易日 2013-06-28。公告多在盘后或盘中发布，因此有些事件的当日指数仍是下跌（如 2023-10-23 上证 −1.47%、2025-04-07 上证 −7.34%），价格反应与公告并不同向，不能当作利好兑现。点「报道」可核对当时的表述（公开报道/转载，非汇金官网原始页面）；这张时间轴只记录公开节点，不预测下一次。2026 年五条里的份额读数取自同一份日频份额序列，与中报、三季报的期末数一致；「汇金系 ETF 市值回到 1.55 万亿」这个说法 2026 年三季度末没有同口径披露，所以那一条只记份额回升，不写市值。上方份额数据起点是 '+first+'，早于该日期的事件没有对应的份额明细可对照。';
+    $('evNote').textContent='最新条目 '+list[0].date+'。新增信息按发布日期展示，历史节点沿用原有日期口径。自动筛选可能有遗漏，请以原文为准。政策表态不代表实际买入。';
   }
   function bindEvScroll(){
     const box=$('evScroll'); if(!box) return;
@@ -1203,43 +1246,36 @@ function startApp(snapshot){
 
   function renderAll(){ renderVerdict(); renderBar(); renderLine(); renderNet(); renderIdx(); renderEv(); renderChecks(); renderAlgo(); renderTable(); renderStatus(); }
 
-  // 仅手动触发。用北京时间的快照生成时间判断新鲜度，行情时点在收盘后会保持不变。
-  const REUSE_MS=60000, WAIT_MS=90000;
-  function snapshotMs(row){
-    const value=String(row.generated_at||'').trim();
-    if(!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value)) return NaN;
-    return Date.parse(value.replace(' ','T')+'+08:00');
-  }
+  // 打开页面、从浏览器缓存恢复或主动点击时检查。行情与事件分别容错。
   async function refresh(){
     const btn=$('refresh'), msg=$('refreshMsg');
-    if(!btn || btn.disabled || state.refreshing || isHist())return;
+    if(!btn || state.refreshing)return;
     state.refreshing=true;
     btn.disabled=true;
-    btn.textContent='检查快照…';
+    renderStatus();
     const say=text=>{if(msg && !isHist()) msg.textContent=text;};
     say('');
     const controller=new AbortController();
-    const timeout=setTimeout(()=>controller.abort(), WAIT_MS);
+    const timeout=setTimeout(()=>controller.abort(), 65000);
     try{
-      if(Date.now() - snapshotMs(S) < REUSE_MS){
-        say('已显示最新快照 · '+S.generated_at.slice(11)+' 生成');
-        return;
-      }
       btn.textContent='刷新中…';
       say('正在更新行情，请稍候…');
       const response=await fetch('/api/quotes',{signal:controller.signal,cache:'no-store'});
       if(!response.ok) throw Error('行情不可用');
       const payload=await response.json();
-      if(isHist())return;
       const next=mergeQuotes(initial,payload);
-      if(next.snapshot_time < S.snapshot_time) throw Error('行情滞后');
+      if(next.snapshot_time < S.snapshot_time || next.generated_at < S.generated_at) throw Error('行情滞后');
+      state.status='fresh';
+      save(quoteKey,payload);
       applySnapshot(next);
       say('行情已更新 · '+next.generated_at.slice(11)+' 生成');
     } catch {
+      state.status='failed';
       say('暂时无法更新，请稍后再试。已保留当前数据。');
     }finally{
       clearTimeout(timeout);
       state.refreshing=false;
+      renderStatus();
       btn.disabled=isHist();
       btn.textContent='联网刷新行情';
     }
@@ -1275,25 +1311,29 @@ function startApp(snapshot){
       renderTable();
     });
   });
-  $('refresh').addEventListener('click',refresh);
+  function refreshAll(){ refresh(); refreshEvents(); }
+  $('refresh').addEventListener('click',refreshAll);
+  window.addEventListener('pageshow',event=>{ if(event.persisted)refreshAll(); });
+  window.addEventListener('online',refreshAll);
   initDates();
   bindRanges();
   bindSparkHover();
   bindAlgoHover();
   bindEvScroll();
   renderAll();
+  refreshAll();
 
   // 联网刷新后原地替换快照：重建下拉与全部模块，不重复绑定事件
   function applySnapshot(next){
     S = next;
     state.items = S.items.map(function(x){ return Object.assign({}, x); });
     state.cache = {};
-    state.asof = null;
+    // 回看期间后台更新最新行情，不改变当前选中的交易日。
     // 联网刷新/定时更新后按新快照的行情日期与时点进入实时视图，日内累计模块随之即时更新
     Object.assign(state, liveFrom(S));
     initDates();
-    if($('asof')) $('asof').value = '';
+    if($('asof')) $('asof').value = state.asof||'';
     renderAll();
   };
 }
-startApp(initial);
+startApp(startingSnapshot());
