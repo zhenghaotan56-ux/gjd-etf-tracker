@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>宽基ETF成交额跟踪 · 今日 GJD 上班了吗</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/src/styles.css">
+</head>
+<body>
+<div id="board"><div id="boardNote" class="boardnote" hidden></div></div>
+<div class="wrap">
+<header>
+  <div>
+    <div class="htop"><h1>宽基ETF成交额跟踪 <span>·</span> 今日 GJD 上班了吗</h1> <div class="asofgrp"><div class="asof" id="asofBig">—</div>
+        <label class="asoflab" for="asof">回看</label>
+        <select id="asof" aria-label="选择回看的交易日"><option value="">今日</option></select></div></div>
+    <div class="sub">GJD 池 20 只宽基 ETF｜用成交额放大倍数与净额方向（今日看主动买卖，历史看份额申赎），推测平准类资金当日是否活跃。支持按日期回看历史交易日；名单为 2025 年报历史标签，非当前持仓。</div>
+  </div>
+  <div class="status">
+    <span class="badge" id="badge"><i></i><span id="badgeText">载入中</span></span>
+    <div class="stamp" id="stamp">—</div>
+  </div>
+</header>
+
+<section class="verdict" id="verdict">
+  <div class="vhead">
+    <div>
+      <div class="vlabel" id="vlabel">今日结论</div>
+      <div class="vtitle" id="vtitle">正在计算…</div>
+      <p class="vreason" id="vreason">—</p>
+    </div>
+    <div class="vstamp">
+      <div class="vnum" id="vstampNum">—</div>
+      <div class="vsl" id="vstampLabel">较20日均额</div>
+    </div>
+  </div>
+  <div class="mgrid" id="mgrid"></div>
+  <div class="algo-lead"><span class="algo-q" data-pop="algoVerdict">算法说明<b>?</b></span></div>
+  <div class="abody algo-pop" id="algoVerdict"></div>
+</section>
+
+<section class="grid2">
+  <div class="card">
+    <div class="chead"><h3>核心池近 20 日成交额 <span class="algo-q" data-pop="algoBar">算法说明<b>?</b></span></h3><span id="barHint">亿元 · 今日为截至当前累计</span></div>
+    <div id="chartBar"></div>
+    <div class="abody algo-pop" id="algoBar"></div>
+  </div>
+  <div class="card">
+    <div class="chead"><h3>日内累计成交额：当日 vs 均值 <span class="algo-q" data-pop="algoLine">算法说明<b>?</b></span></h3><span id="lineHint">亿元 · 同时点对比</span></div>
+    <div id="chartLine"></div>
+    <div class="legend">
+      <span><i style="background:var(--orange)"></i><span id="lgToday">今日累计</span></span>
+      <span><i style="background:var(--blue);opacity:.55"></i><span id="lgBase">20 日均值累计（按同日历史进度）</span></span>
+    </div>
+    <div class="note-inline" id="lineNote">—</div>
+    <div class="abody algo-pop" id="algoLine"></div>
+  </div>
+</section>
+
+<section class="grid2" style="margin-top:14px">
+  <div class="card">
+    <div class="chead"><h3>GJD 每日份额变化估算 <span class="algo-q" data-pop="algoNet">算法说明<b>?</b></span></h3><span id="netHead">份额截至 —</span></div>
+    <div class="ranges" data-group="range">
+      <button data-r="3">近3月</button><button data-r="6">近6月</button><button data-r="12" class="on">近1年</button>
+    </div>
+    <div id="chartNet"></div>
+    <div class="legend" id="lgNet">
+      <span><i style="background:linear-gradient(90deg,#F03542 50%,#00A66A 50%)"></i>每日净申赎（左轴 · 亿份，红=净申购 / 绿=净赎回）</span>
+      <span><i style="background:var(--blue)"></i><span id="lgNetCum">区间累计净申赎（右轴 · 亿份 · 从基准日 0 起）</span></span>
+    </div>
+    <div class="note-inline" id="netNote">—</div>
+    <div class="abody algo-pop" id="algoNet"></div>
+  </div>
+  <div class="card">
+    <div class="chead"><h3>GJD 加仓指数估算 <span class="algo-q" data-pop="algoIdx">算法说明<b>?</b></span></h3><span id="idxHead">份额截至 —</span></div>
+    <div class="ranges" data-group="range">
+      <button data-r="3">近3月</button><button data-r="6">近6月</button><button data-r="12" class="on">近1年</button>
+    </div>
+    <div id="chartIdx"></div>
+    <div class="legend" id="lgIdx">
+      <span><i style="background:var(--blue)"></i>加仓指数（左轴 · 区间首日 = 100）</span>
+      <span id="lgIdxHs"><i style="background:#738196"></i>沪深300 收盘（右轴 · 点位，未复权）</span>
+    </div>
+    <div class="note-inline" id="idxNote">—</div>
+    <div class="abody algo-pop" id="algoIdx"></div>
+  </div>
+</section>
+
+<section class="card" style="margin-top:14px" id="evCard">
+  <div class="chead"><h3>事件时间轴 · 汇金出手与政策节点 <span class="algo-q" data-pop="algoEv">算法说明<b>?</b></span></h3><span><b id="evCount">10</b> 条汇金动作与政策节点 · 每条可点开核对</span></div>
+  <div class="ev-lead">这张卡记录汇金与政策的公开节点（横向滚动，可拖动或点按钮翻页）。每条标了日期口径——<b>报告期末</b>（定期报告的数据截止日，持仓第一次能被看到，披露要滞后一两个月）、<b>公告日</b>（汇金官网发布当天）或<b>国务院报告日</b>（国务院向全国人大常委会作金融工作情况报告当天），并附该事件对应交易日的上证、沪深300、510300 涨跌幅与成交额，行情读数下方还印了三个标的的收盘点位/收盘价，拿终端按同一天就能对上。</div>
+  <div class="ev-scroll" id="evScroll"></div>
+  <div class="ev-bar"><button class="ev-btn" id="evPrev" type="button">‹ 更新</button><button class="ev-btn" id="evNext" type="button">更早 ›</button><span class="ev-hint" id="evHint">—</span></div>
+  <div class="note-inline" id="evNote">—</div>
+  <div class="abody algo-pop" id="algoEv"></div>
+</section>
+
+<section class="tablecard">
+  <div class="toolbar">
+    <span class="algo-q" data-pop="algoTable">算法说明<b>?</b></span>
+    <span class="hint">点表头排序：再点一次切换升/降序</span>
+    <span class="spacer"></span>
+    <button class="btn" id="refresh">联网刷新行情</button>
+    <span class="hint" id="refreshMsg" aria-live="polite"></span>
+    <span class="hint">1 分钟内复用已有快照</span>
+  </div>
+  <div class="tblwrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="sortable" data-key="name" style="width:190px">ETF<span class="ar"></span></th>
+          <th class="sortable" data-key="index" style="width:86px">跟踪指数<span class="ar"></span></th>
+          <th class="sortable" data-key="mktcap">规模(亿)<span class="ar"></span></th>
+          <th class="sortable" data-key="amount">成交额(亿)<span class="ar"></span></th>
+          <th class="sortable" data-key="ratio" id="thRatio" style="width:104px"><span id="thRatioLabel">同时点倍数</span><span class="ar"></span></th>
+          <th class="sortable" data-key="net"><span id="thNetLabel">主动净买入</span> <span class="algo-q sup" data-pop="popNet">①</span><span class="ar"></span></th>
+          <th class="sortable" data-key="pct">涨跌<span class="ar"></span></th>
+          <th class="sortable" data-key="shares" style="width:104px">份额(亿份) <span class="algo-q sup" data-pop="popShares">②</span><span class="ar"></span></th>
+          <th class="sortable" data-key="hist" style="width:96px">近20日<span class="ar"></span></th>
+          <th class="sortable" data-key="paiwork" style="width:112px"><span class="thwrap"><span class="th1">汇金持仓<span class="ar"></span></span><span class="th2">(25年报·亿份)</span></span></th>
+          <th class="sortable" data-key="paiworkpct" style="width:134px"><span class="thwrap"><span class="th1">汇金持仓占比<span class="ar"></span></span><span class="th2">(25年报·占该ETF</span><span class="th2">总份额比)</span></span></th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+  <div class="abody algo-pop" id="algoTable"></div>
+  <div class="abody algo-pop" id="popNet">
+    <div class="arow"><b>取数</b><span>今日：优先用腾讯实时快照的外盘与内盘；刷新失败时保留原快照。回看：用 PAIWORK 日频流通份额与当日收盘价，份额未发布或读数缺失时不补零。</span></div>
+    <div class="arow"><b>计算</b><span><code>主动净买入 = (外盘 − 内盘) ÷ (外盘 + 内盘) × 成交额</code>；<code>申赎近似净额 = (当日份额 − 此前最近有份额的交易日份额) × 当日收盘价 ÷ 1亿</code>，同为亿元。任一市场可比较标的中 ≥70% 的份额与上一交易日完全相同，当天历史净额不显示，不当成零申赎。</span></div>
+    <div class="arow limit"><b>边界</b><span>申赎来自一级市场申购赎回，内外盘来自二级市场逐笔成交方向。不是一条公式，只看所选日方向、不跨口径比大小，也不能用来识别交易主体。</span></div>
+  </div>
+  <div class="abody algo-pop" id="popShares">
+    <div class="arow"><b>取数</b><span>交易所与基金公司披露的 ETF 流通份额（日频口径，T+1：今天能看到的最新份额是上一交易日的）；申赎＝当日净流入（份额披露口径），无该字段时用<code>份额变动 × 变动日收盘价</code>估算，不用快照日现价。</span></div>
+    <div class="arow"><b>校验</b><span>把同一天每只 ETF 的份额与上一交易日比，若同一市场里 ≥70% 的标的<b>份额一模一样、完全没变</b>，看板标记「份额源未日更」，不把沿用前值读成零申赎。「今日」在份额列提示；「回看」在净额卡提示，份额列只显示份额水平。汇总校验见「数据校验」。</span></div>
+    <div class="arow limit"><b>边界</b><span>份额是 T+1，盘中只能拿到上一交易日；申赎为估算值，任何情况下以基金公司公告为准。</span></div>
+  </div>
+</section>
+
+<section class="benchcard" id="benchCard">
+  <div class="bhead"><h3>GJD 官方持仓基准</h3><span class="bsub">2025 年年报（截至 2025-12-31，2026 年 4 月披露）</span></div>
+  <div class="benchscroll"><table>
+    <thead><tr><th>机构</th><th>持有 ETF 数</th><th>持仓份额(亿份)</th><th>持仓市值(亿元)</th><th>平均持仓占比</th></tr></thead>
+    <tbody>
+      <tr><td>中央汇金投资</td><td>21</td><td>1,974</td><td>7,973</td><td>36.2%</td></tr>
+      <tr><td>中央汇金资管</td><td>15</td><td>1,785</td><td>7,290</td><td>38.0%</td></tr>
+      <tr><td>易方达-汇金资管单一资管计划</td><td>9</td><td>43</td><td>71</td><td>5.3%</td></tr>
+      <tr><td>华夏-汇金资管单一资管计划</td><td>17</td><td>37</td><td>60</td><td>4.7%</td></tr>
+      <tr><td>中国诚通（含北京诚通金控）</td><td>21</td><td>21</td><td>33</td><td>—</td></tr>
+      <tr><td>国新投资（中国国新旗下）</td><td>3</td><td>12</td><td>13</td><td>19.6%</td></tr>
+      <tr class="btot"><td>合计</td><td>—</td><td>—</td><td>15,400</td><td>—</td></tr>
+    </tbody>
+  </table></div>
+  <div class="bnote">较 2025 年二季度末增加约 2,487 亿元。宽基 ETF 为绝对主力：沪深300、上证50、中证1000、科创50 等。GJD 确切持仓每半年随基金定期报告披露一次；2026-03-13 证监会新准则自 2026-05-01 起删除上市基金列示前十名持有人的强制条款，故这张 2025 年报口径是最后一期完整实名基准，2026 中报起不再有同口径更新。合计为六行市值加总的四舍五入值（逐行相加为 15,440 亿元，原始口径写「逾 1.54 万亿」）。</div>
+</section>
+
+<section class="card" style="margin-top:14px" id="checksCard">
+  <div class="chead"><h3>数据校验 <span class="algo-q" data-pop="algoChecks">算法说明<b>?</b></span></h3><span>每一步均可由日频份额与当日收盘价复算</span></div>
+  <div class="checksplit">
+    <div id="shareChecks" class="checks"></div>
+    <aside class="checkguide" id="checksGuide">
+      <h4>这块看什么 / 有什么用<small>数据质量凭证，不是市场信号</small></h4>
+      <ul>
+        <li><b>用途</b>：页面上所有跟份额有关的结论（每日份额变化、加仓指数、申赎估算）都来自同一份「每日份额」数据。数据商某天若没更新，图里就会出现一段假的「零变化」，看着像没人申赎。这块查的就是这个。</li>
+        <li><b>三个蓝字＝通过</b>：份额日期覆盖、缺失/顺延单元格、份额源未日更。这三项显示蓝色即通过；变成琥珀色说明这一项对不上，需要看下面的计算链路找原因。</li>
+        <li><b>残差那行是对账，不是评分</b>：日变化合计 vs 总额差应当相等，残差≈0 只说明没有漏行、没有重复加总。</li>
+        <li><b>持平占比是间接侦测</b>：同一市场里份额与上日完全相同的只数占比，阈值 70%。超过 70% 基本可判当天沿用前值；低于阈值只能说明没有大范围沿用，不能证明每只当天都真有申赎。</li>
+        <li><b>阅读顺序</b>：先扫三个状态色 → 看残差是否≈0 → 再看持平占比离 70% 有多远。</li>
+      </ul>
+      <div class="gfoot">出现琥珀色时：份额类结论降权或先修数据，成交额与倍数来自另一路行情数据，不受影响。</div>
+    </aside>
+  </div>
+  <div class="abody algo-pop" id="algoChecks"></div>
+</section>
+
+<section class="notes">
+  <h3>口径与合规说明</h3>
+  <div class="cols">
+    <p><b>今日结论怎么来的</b>：核心池（20 只汇金持仓名单内 ETF）合计成交额 ÷「20 日均额 × 各标的同日历史成交进度」。盘中上午 11:30 只有半天成交，直接除全天均额会把倍数凭空翻倍，所以分母按历史同一时点已走完的比例同比例缩小。阈值：≥1.8 倍且主动净买入为正＝强信号；≥1.3 倍且为正＝有迹象；放量但净卖出＝方向不对。</p>
+    <p><b>历史查看</b>：选择日期后，<b>首屏倍数</b>按该日全天口径重算——成交额 ÷ 该日之前 20 个交易日的日均额（这一项不再做盘中进度折算）。回看和今日共用同一套六档判定。回看的净额取份额申赎近似值，即（当日份额 − 此前最近有份额的交易日份额）× 当日收盘价，折算为亿元。申赎来自一级市场申购赎回，内外盘来自二级市场逐笔成交方向；不是一条公式，只看所选日方向、不跨口径比大小。若任一市场可比较标的中至少 70% 的份额与上一交易日完全相同，标记「份额源未日更」，整日不给净额；若成交额达到前 20 日均额的 1.8 倍，结论为「放量了，方向不明确」。日内分布图仅覆盖近 20 个完整交易日（新浪 5 分钟 K 的返回上限），更早日期会提示无分钟数据。<b>日内累计图的基准蓝线</b>的水平取该日之前 20 日均额，形态取该日<b>之前</b>最多 20 个有分钟数据交易日的同时点累计占比均值，所以切换日期时蓝线的位置和形状都会变；若套用快照日形态就会引入该日之后的信息，因此最早一个有分钟数据的日期之前不画蓝线，并在图下说明。</p>
+    <p><b>份额变化与加仓指数</b>：左图柱形为池内 20 只 ETF 的「当日流通份额 − 上一交易日份额」加总，正数计申购、负数计赎回（单位亿份）；右图加仓指数 = 100 × 当日池内总份额 ÷ 所选区间首日总份额，高于 100 为净加仓、低于 100 为净减仓。切换近3月/近6月/近1年时，基准日随区间首日同步切换，不是前端写死的 100。两者均由交易所披露的日频份额逐日计算，页面上方的「数据校验」给出日期覆盖、缺失/顺延单元格、残差与基准值，可逐步复算。</p>
+    <p><b>左图那条蓝线怎么读</b>：柱形是「当天进出多少」（左轴），蓝线是「从区间首日起累计进出多少」（右轴，起点 0）。两者同源同一份份额序列，所以蓝线终点必然等于「区间末总份额 − 基准日总份额」，也等于图下写明的「区间累计净申赎」。柱子只是当日的检修口，蓝线才是趋势：柱子在零轴上下跳动时看不出方向，蓝线往上走＝这段时间整体在净申购，往下走＝整体在净赎回。区间切换时柱形缩放、蓝线重算起点，读的是同一段时间的累积路径，不要跨区间比较蓝线的绝对高度。</p>
+    <p><b>事件时间轴 · 汇金出手与政策节点</b>：只收录能被公开原文核对、且带明确日期口径的节点——基金定期报告里的「报告期末」持仓、汇金官网公告的「公告日」、国务院向全国人大常委会作金融工作情况报告的「国务院报告日」，三种口径不换算：报告期末是数据截止那一天（披露要滞后一两个月），公告日与国务院报告日都是发布或作报告的当天，混用会把时点读错。时间轴按时间倒序排列：<b>最新在左、最早在右</b>，向右拖是往回看。每条附该事件对应交易日的收盘行情（上证、沪深300 的收盘点位与涨跌幅取自指数日行情，510300 的收盘价、涨跌幅与成交额取自上市基金历史行情，全部未复权，成交额由元换算为亿元）；报告期末类事件在期末当日为交易日时直接取当日，否则取该期末前一个交易日（2013-06-30 为周日 → 2013-06-28）。<b>为什么要印原始读数</b>：份额与行情是结构化数据、没有可逐条点开的公开链接，只写来源无法复核；把收盘点位/收盘价写出来，任何行情终端按同一天都能对上，这是这套数据能做到的最强溯源。公告多在盘后或盘中发布，当日涨跌反映的是公告前（或盘中）的市场——2023-10-23 上证 −1.47%、2025-04-07 上证 −7.34% 都是公告日下跌，不能读成「消息没被买账」，也不能反过来当利好兑现。时间轴用途是对照，不是因果证明：份额放大可能发生在公告前后，但份额数据里看不到买家身份，不能反推某天那笔申赎就是汇金。2013、2015 年的汇金官网原始公告页已不能直接打开，链接指向当时的公开报道转载。</p>
+    <p><b>这两张图不能当作「GJD 持仓」</b>：日度份额变化只能说明「有人申购/赎回」，无法区分是汇金、其他机构还是个人；ETF 一级申购后可能在二级卖出，套利盘会制造反向痕迹。参考常见口径把日度份额变化视为推测的「GJD 操作」，但它是近似推算，不是官方披露数据。历史查看同步切换日频量价与结论卡净额，份额图的区间末端也随所选日期对齐。</p>
+    <p><b>汇金持仓名单是绝版数据</b>：依据 2025 年报前十大持有人（2026-03 披露），是最后一次公开实名披露。证监会 2026-03-13 发布的新准则自 2026-05-01 起删除上市基金列示前十名持有人的强制条款，2026 年中报、三季报均已不再披露。此后公开渠道无法验证汇金当前持有哪些 ETF、持多少；本页名单只是「历史上买过」的静态标签，不代表当前持仓。网传 1.3–1.4 万亿规模均为交叉测算，非官方披露。<b>占比口径</b>：表中「汇金持仓占比」＝ 2025 年报汇金持有份额 ÷ <b>2025-12-31 当日</b>流通份额——分母与分子同为年报期末时点，不用当前份额；否则分子是历史值、分母是当日值，占比会随规模变化漂移。可用年报披露的前十大持有人占比逐只复核。</p>
+    <p><b>数据来源与优先级</b>：日成交额、日频份额取自上市基金日行情与基金份额变动表（按 6 位基金代码）；这两类披露不含 ETF 内外盘与分钟行情，实时快照与内外盘取自腾讯行情 <code>qt.gtimg.cn</code>，日内成交额分布取自新浪 5 分钟 K <code>quotes.sina.cn</code>。本地版内置页面快照。手动刷新通过腾讯行情读取报价与分时，跨日使用东方财富日线更新均额。历史回看、分时基准形态与份额数据以快照为准。</p>
+    <p><b>使用边界</b>：「GJD」为市场俗称，非官方表述。本页所有判断基于公开行情的量价特征，不能证明任何机构当日是否交易，也不构成投资建议。信披新规的政策导向之一正是减少把平准资金进出解读为「救市 / 利好」的噪音，本页仅适合内部研究，不建议作为对客内容或投资建议对外发布。</p>
+  </div>
+</section>
+</div>
+
+<noscript><div class="wrap"><p class="muted">本页图表与表格需要 JavaScript。数据快照随页面一同载入，启用脚本后可查看。</p></div></noscript>
+
+<div data-gensite-ai-disclaimer="1" style="box-sizing:border-box;width:100%;grid-column:1/-1;flex:0 0 auto;clear:both;margin:0;padding:16px 16px 20px;font-size:12px;line-height:20px;color:#a5a8af;text-align:center;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;">页面由 AI 生成，仅供研究参考，不构成任何投资建议</div><script type="module" src="/src/main.js"></script>
+</body>
+</html>
