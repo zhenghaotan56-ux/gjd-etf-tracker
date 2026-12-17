@@ -77,19 +77,26 @@ async function update() {
 
 let cache, pending
 export function marketApi(server) {
-  server.middlewares.use('/api/quotes',async (req,res)=>{
-    res.setHeader('Content-Type','application/json; charset=utf-8')
-    res.setHeader('Cache-Control','no-store')
-    if(req.method!=='GET') {res.writeHead(405).end();return}
-    try {
-      if(!cache || Date.now()-cache.at>=60000) {
-        pending ??= update().then(data=>cache={data,at:Date.now()}).finally(()=>{pending=null})
-        await pending
-      }
-      res.end(JSON.stringify(cache.data))
-    } catch (error) {
-      console.warn('Refresh failed:',error.message, error.cause?.code || '')
-      res.writeHead(503).end(JSON.stringify({error:'行情数据不完整或暂时不可用'}))
+  server.middlewares.use('/api/quotes', handleQuotes)
+}
+
+export async function handleQuotes(req,res) {
+  res.setHeader('Content-Type','application/json; charset=utf-8')
+  res.setHeader('Cache-Control','no-store')
+  if(req.method!=='GET') {
+    res.setHeader('Allow','GET')
+    res.writeHead(405).end()
+    return
+  }
+  try {
+    if(!cache || Date.now()-cache.at>=60000) {
+      pending ??= update().then(data=>cache={data,at:Date.now()}).finally(()=>{pending=null})
+      await pending
     }
-  })
+    res.setHeader('Vercel-CDN-Cache-Control','public, max-age='+Math.max(0,Math.floor((60000-Date.now()+cache.at)/1000)))
+    res.end(JSON.stringify(cache.data))
+  } catch (error) {
+    console.warn('Refresh failed:',error.message, error.cause?.code || '')
+    res.writeHead(503).end(JSON.stringify({error:'行情数据不完整或暂时不可用'}))
+  }
 }

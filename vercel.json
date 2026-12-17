@@ -1,0 +1,11 @@
+{
+  "framework": "vite",
+  "buildCommand": "vite build",
+  "outputDirectory": "dist/client",
+  "functions": {
+    "api/quotes.js": {
+      "includeFiles": "src/snapshot.json",
+      "maxDuration": 60
+    }
+  }
+}
