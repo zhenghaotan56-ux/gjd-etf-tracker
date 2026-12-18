@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { parseQuotes } from '../server/market.mjs'
 import { mergeQuotes } from '../src/quotes.js'
+import { dailyHistory, minuteHistory, loadQuotes, supplementQuotes } from '../src/feed.js'
 
 const base=JSON.parse(readFileSync(new URL('../src/snapshot.json',import.meta.url)))
 function quote(code='sh510300',ts='20261217110000') {
@@ -42,4 +43,60 @@ test('refresh preserves reported history, rejects stale values and missing basel
   assert.notEqual(base.items[0].amount_yi,refreshed.items[0].amount_yi)
   assert.throws(()=>mergeQuotes(base,{...payload,time:'09:35'}))
   assert.throws(()=>mergeQuotes(base,{...payload,date:'2026-12-18'}))
+})
+
+test('a provider timeout falls back to an independent quote endpoint and verified daily data',async()=>{
+  const payload=await loadQuotes(base,async url=>{
+    if(url.startsWith('https://web.sqt.gtimg.cn/'))return base.items.map(x=>quote(x.tcode,'20261218140500')).join('')
+    throw Error('test timeout')
+  })
+  const next=mergeQuotes(base,payload)
+  assert.equal(next.snapshot_time,'2026-12-18 14:05')
+  assert.equal(next.noBaseline,false)
+  assert.equal(next.noCurve,true)
+  assert.equal(next.pool_series.dates.at(-1),'2026-12-17')
+  assert.equal(next.items[0].ratio_raw,1.5/next.items[0].avg20_yi)
+  assert.ok(Math.abs(next.pool_series.amount_yi.at(-1)-366.20138)<.0001)
+})
+
+test('one failed daily series cannot discard prices or silently reuse a previous turnover average',async()=>{
+  const date='2026-12-21'
+  const dates=base.items[0].hist.slice(2).map(([d])=>d).concat('2026-12-17','2026-12-18',date)
+  const request=async url=>{
+    if(url.includes('/q='))return base.items.map(x=>quote(x.tcode,'20261221140500')).join('')
+    if(url.includes('push2his')){
+      const code=url.slice(-6)
+      if(code==='510300')throw Error('test timeout')
+      return JSON.stringify({data:{code,klines:dates.map(d=>[d,1,2,3,4,5,200000000].join(','))}})
+    }
+    throw Error('test timeout')
+  }
+  const payload=await loadQuotes(base,request)
+  const partial=mergeQuotes(base,payload)
+  assert.equal(partial.items[0].amount_yi,1.5)
+  assert.equal(partial.items[0].avg20_yi,null)
+  assert.equal(partial.items[1].avg20_yi,2)
+  assert.equal(partial.noBaseline,true)
+  await supplementQuotes(payload,async url=>{
+    if(!url.includes('push2his'))throw Error('test timeout')
+    return JSON.stringify({data:{code:'510300',klines:dates.map(d=>d+',1,2,3,4,5,200000000')}})
+  })
+  assert.equal(mergeQuotes(base,payload).noBaseline,false)
+  payload.rows[0].hist[0][0]='2026-01-01'
+  assert.equal(mergeQuotes(base,payload).noBaseline,true)
+})
+
+test('reject stale calendars, malformed daily values, and incomplete 5-minute sessions',()=>{
+  const code='sh510300',date='2026-12-18'
+  const bars=base.items[0].hist.map(([d])=>d+',1,2,3,4,5,100')
+  assert.throws(()=>dailyHistory({code:'510300',klines:bars},code,date))
+  assert.throws(()=>dailyHistory({code:'510300',klines:[...bars,'2026-12-17,1,2,3,4,5,',date]},code,date))
+  const minutes=base.items[0].hist.flatMap(([d])=>Array.from({length:48},(_,i)=>{
+    const min=575+i*5+(i>=24?90:0)
+    const time=String(Math.floor(min/60)).padStart(2,'0')+':'+String(min%60).padStart(2,'0')
+    return {day:d+' '+time+':00',amount:'100000000'}
+  }))
+  minutes.push({day:date+' 09:35:00',amount:'2500'})
+  assert.equal(minuteHistory(minutes,date)[0][1],48)
+  assert.throws(()=>minuteHistory(minutes.slice(1),date))
 })

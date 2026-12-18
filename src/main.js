@@ -1,5 +1,6 @@
 import initial from "./snapshot.json";
 import { mergeQuotes } from "./quotes.js";
+import { loadQuotes, supplementQuotes } from "./feed.js";
 import { mergeEvents, releases } from './events.js';
 
 const quoteKey='gjd-quotes:'+initial.generated_at;
@@ -186,6 +187,7 @@ function startApp(snapshot){
       if(it.net_yi!=null){ net += it.net_yi; netN++; }
       if(it.mktcap_yi){ cap += it.mktcap_yi; wpct += (it.pct||0)*it.mktcap_yi; }
     });
+    if(!isHist() && S.noBaseline) { base=0; baseAdj=0; }
     return {core, amt, base, baseAdj, net: netN?net:null, netN,
             ratio: amtN&&baseAdj>0?amt/baseAdj:null, raw: amtN&&base>0?amt/base:null,
             done: base>0?baseAdj/base:1, wpct: cap>0?wpct/cap:null};
@@ -221,6 +223,9 @@ function startApp(snapshot){
       else if(m.net==null) reason+=' 当日缺少可用于估算净额的读数，不把缺值当成零申赎。';
       reason+=' '+historyNetBasis;
       return {m,level,title,reason,hist,staleShares};
+    }
+    if(S.noBaseline){
+      return {m,level,title:'行情已更新，日线待补齐',reason:'已取得当日成交额和涨跌幅。近 20 个交易日数据不完整，暂不计算放量倍数和信号。',hist:false}
     }
     if(m.net==null && m.ratio!=null){
       reason += ' 当前运行环境取不到外盘/内盘，方向判断缺一项关键证据，只能按成交额说放量，不把放量直接当成护盘。';
@@ -267,9 +272,9 @@ function startApp(snapshot){
     const netTxt = m.net==null ? '—' : signed(m.net,1)+' 亿';
     $('mgrid').innerHTML =
       card('GJD 合计成交额', fmt(m.amt,1)+' 亿',
-           v.hist ? '前20日均额 '+fmt(m.base,1)+' 亿' : (aligned ? '已达成全天日均 '+fmt(m.raw,2)+'×' : '20日均额 '+fmt(m.base,1)+' 亿')) +
+           v.hist ? '前20日均额 '+fmt(m.base,1)+' 亿' : S.noBaseline ? '缺少完整日均额' : (aligned ? '已达成全天日均 '+fmt(m.raw,2)+'×' : '20日均额 '+fmt(m.base,1)+' 亿')) +
       card('成交额放大倍数', (m.ratio==null?'—':fmt(m.ratio,2)+'×'),
-           v.hist ? fmt(m.amt,1)+' ÷ '+fmt(m.base,1)+'（全天口径）'
+           !v.hist && S.noBaseline ? '等待近 20 日数据' : v.hist ? fmt(m.amt,1)+' ÷ '+fmt(m.base,1)+'（全天口径）'
                   : (aligned
                       ? '= '+fmt(m.amt,1)+' ÷ '+fmt(m.baseAdj,1)+'；分母 = 20日均额 × 进度 '+fmt(m.done*100,1)+'%'
                       : fmt(m.amt,1)+' ÷ 20日均额 '+fmt(m.base,1)+'；阈值 1.8× 为强信号'),
@@ -361,6 +366,11 @@ function startApp(snapshot){
   }
 
   function renderBar(){
+    if(!isHist() && S.noBaseline){
+      $('barHint').textContent='日线不完整';
+      $('chartBar').textContent='暂缺完整的 20 日成交额，最新行情见上方。';
+      return;
+    }
     let labels, vals;
     if(isHist()){
       const H=S.history, j=H.dates.indexOf(state.asof), s=Math.max(0,j-19);
@@ -398,7 +408,7 @@ function startApp(snapshot){
     g+=line(pl,pt+ph,pl+pw,pt+ph,{stroke:'#D7E0EC'});
     $('chartBar').innerHTML=svg(W,Hh,g);
     const b20=isHist()?vals:vals.slice(0,-1);
-    const bmean=b20.reduce(function(a,b){return a+b;},0)/Math.max(1,b20.length);
+    const bmean=isHist()?b20.reduce(function(a,b){return a+b;},0)/Math.max(1,b20.length):metrics().base;
     const bmax=Math.max.apply(null,vals)||0;
     attachHover('chartBar',{n:vals.length,pl:pl,pw:pw,pt:pt,ph:ph,bw:bw,mode:'bar',tip:function(i){
       const v=vals[i]||0, rr=bmean?(v/bmean):null;
@@ -454,14 +464,15 @@ function startApp(snapshot){
         +((bn<20)?' 该日之前可用的分钟交易日不足 20 个，形态样本偏小。':'');
       return;
     }
-    const core=state.items.filter(x=>x.group==='core');
+    const pool=state.items.filter(x=>x.group==='core');
+    const core=pool.filter(x=>x.today_curve?.length && x.shape?.length && x.avg20_yi>0);
     const slots=(core[0]&&core[0].shape||[]).map(x=>x[0]);
-    if(S.noCurve || !slots.length){
-      $('chartLine').innerHTML='<p class="muted" style="font-size:12px">缺少分钟数据</p>';
-      $('lineHint').textContent='暂无分时行情';
+    if(S.noBaseline || !slots.length){
+      $('chartLine').textContent=S.noBaseline?'缺少完整的日线基准':'分时数据不完整';
+      $('lineHint').textContent='暂无法对比';
       $('lgToday').textContent='今日累计';
       $('lgBase').textContent='20 日均值累计';
-      $('lineNote').textContent='本次仅更新报价，未取得有效分时成交额。';
+      $('lineNote').textContent='为避免低估，不用部分标的代替全池。最新报价已单独更新。';
       return;
     }
     // 刷新态且当天还没走完：曲线只能画到行情时点。快照日的分时占比是「全天」形态，
@@ -490,7 +501,7 @@ function startApp(snapshot){
     });
     const cutIdx = cutMin!=null ? slots.filter(function(t){ return hhmm2min(t)<=cutMin; }).length-1 : null;
     drawLineChart(slots,today,base,cutIdx);
-    $('lineHint').textContent='亿元 · 同时点对比';
+    $('lineHint').textContent=core.length===pool.length?'亿元 · 同时点对比':'仅对比有数据的 '+core.length+'/'+pool.length+' 只';
     $('lgToday').textContent='今日累计'; $('lgBase').textContent='20 日均值累计（按同日历史进度）';
     // 曲线可能被截断，倍数要拿「同一时点」的基准比，不能拿全天均值比半天实际
     let iCut=today.length-1;
@@ -502,7 +513,7 @@ function startApp(snapshot){
       ? ' 分时形态沿用快照日 '+S.trade_date+' 的占比（页面没有重新抓分钟数据），只有累计总额随刷新变化，形态不跟着变。'
       : '';
     if(cutMin!=null) shapeNote += ' 曲线只画到 '+cutTxt+'，其后的时点尚未发生，留空不画。';
-    $('lineNote').textContent=when+'：今日累计 '+fmt(lt,1)+' 亿，20 日同日历史均值 '+fmt(lb,1)+' 亿'+(lb?'（'+fmt(lt/lb,2)+'×）':'')+shapeNote;
+    $('lineNote').textContent=(core.length<pool.length?'分时仅覆盖 '+core.length+' 只，基准采用相同标的，首屏仍统计全池。':'')+when+'：今日累计 '+fmt(lt,1)+' 亿，20 日同日历史均值 '+fmt(lb,1)+' 亿'+(lb?'（'+fmt(lt/lb,2)+'×）':'')+shapeNote;
   }
   function drawLineChart(slots,today,base,cutIdx){
     const W=620,Hh=250,pl=44,pr=10,pt=14,pb=30;
@@ -1256,22 +1267,44 @@ function startApp(snapshot){
     const say=text=>{if(msg && !isHist()) msg.textContent=text;};
     say('');
     const controller=new AbortController();
-    const timeout=setTimeout(()=>controller.abort(), 65000);
+    const timeout=setTimeout(()=>controller.abort(), 24000);
     try{
       btn.textContent='刷新中…';
       say('正在更新行情，请稍候…');
-      const response=await fetch('/api/quotes',{signal:controller.signal,cache:'no-store'});
-      if(!response.ok) throw Error('行情不可用');
-      const payload=await response.json();
-      const next=mergeQuotes(initial,payload);
-      if(next.snapshot_time < S.snapshot_time || next.generated_at < S.generated_at) throw Error('行情滞后');
+      let payload, next, direct=false;
+      const checked=data=>{
+        const result=mergeQuotes(initial,data);
+        if(result.snapshot_time<S.snapshot_time || (result.snapshot_time===S.snapshot_time && result.generated_at<S.generated_at))
+          throw Error('行情滞后');
+        return result;
+      };
+      try {
+        const response=await fetch('/api/quotes',{signal:controller.signal,cache:'no-store'});
+        if(!response.ok) throw Error('行情服务暂不可用');
+        payload=await response.json();
+        next=checked(payload);
+      } catch {
+        say('服务器未取得最新报价，正在直连公开行情源…');
+        payload=await loadQuotes(initial);
+        next=checked(payload);
+        direct=true;
+      }
       state.status='fresh';
       save(quoteKey,payload);
+      if(direct) next.localNote='浏览器直连 · '+next.localNote;
       applySnapshot(next);
+      if(payload.rows.some(r=>r.hist===null||!r.today_curve.length)){
+        say('行情已更新，正在补充分时和日线…');
+        await supplementQuotes(payload);
+        next=mergeQuotes(initial,payload);
+        if(direct) next.localNote='浏览器直连 · '+next.localNote;
+        save(quoteKey,payload);
+        applySnapshot(next);
+      }
       say('行情已更新 · '+next.generated_at.slice(11)+' 生成');
     } catch {
       state.status='failed';
-      say('暂时无法更新，请稍后再试。已保留当前数据。');
+      say('未取得完整且更新的报价。保留 '+S.snapshot_time+' 的行情，请稍后重试。');
     }finally{
       clearTimeout(timeout);
       state.refreshing=false;
